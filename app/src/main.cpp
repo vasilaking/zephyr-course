@@ -3,6 +3,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
+#include <our_driver.h>
+
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
 
 namespace
@@ -14,7 +16,19 @@ namespace
 
         while (true)
         {
-            int operation_result = sensor_sample_fetch(sensor_device);
+            uint32_t counter_value;
+            int operation_result =
+                our_driver_increment_counter(sensor_device, &counter_value);
+            if (operation_result < 0)
+            {
+                LOG_ERR("Failed to increment driver instance counter: %d",
+                        operation_result);
+                return;
+            }
+
+            LOG_INF("Driver instance counter: %u", counter_value);
+
+            operation_result = sensor_sample_fetch(sensor_device);
             if (operation_result < 0)
             {
                 LOG_ERR("Failed to turn LED on: %d", operation_result);

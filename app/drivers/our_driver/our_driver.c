@@ -5,6 +5,8 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/logging/log.h>
 
+#include <our_driver.h>
+
 #define DT_DRV_COMPAT our_driver
 
 LOG_MODULE_REGISTER(our_driver, LOG_LEVEL_INF);
@@ -15,6 +17,7 @@ struct our_driver_config {
 
 struct our_driver_data {
     bool led_state;
+    uint32_t counter_value;
 };
 
 static int our_driver_sample_fetch(const struct device* sensor_device,
@@ -62,9 +65,29 @@ static int our_driver_channel_get(const struct device* sensor_device,
     return 0;
 }
 
-static DEVICE_API(sensor, api_iomico_lecture) = {
-    .sample_fetch = our_driver_sample_fetch,
-    .channel_get = our_driver_channel_get,
+static int our_driver_increment_counter_implementation(
+    const struct device* sensor_device,
+    uint32_t* counter_value)
+{
+    struct our_driver_data* driver_data = sensor_device->data;
+
+    if (counter_value == NULL)
+    {
+        return -EINVAL;
+    }
+
+    driver_data->counter_value++;
+    *counter_value = driver_data->counter_value;
+
+    return 0;
+}
+
+static DEVICE_API(our_driver_extension, our_driver_api) = {
+    .sensor_api = {
+        .sample_fetch = our_driver_sample_fetch,
+        .channel_get = our_driver_channel_get,
+    },
+    .increment_counter = our_driver_increment_counter_implementation,
 };
 
 static int our_driver_initialization(const struct device* sensor_device)
@@ -85,9 +108,34 @@ static int our_driver_initialization(const struct device* sensor_device)
     }
 
     driver_data->led_state = false;
+    driver_data->counter_value = 0;
     LOG_INF("Device initialized");
 
     return 0;
+}
+
+int our_driver_increment_counter(const struct device* sensor_device,
+                                 uint32_t* counter_value)
+{
+    if (sensor_device == NULL || counter_value == NULL)
+    {
+        return -EINVAL;
+    }
+
+    if (!device_is_ready(sensor_device))
+    {
+        return -ENODEV;
+    }
+
+    if (!DEVICE_API_IS(our_driver_extension, sensor_device))
+    {
+        return -ENOTSUP;
+    }
+
+    const struct our_driver_extension_driver_api* extension_api =
+        DEVICE_API_GET(our_driver_extension, sensor_device);
+
+    return extension_api->increment_counter(sensor_device, counter_value);
 }
 
 #define OUR_DRIVER_DEFINE_INSTANCE(instance_index)                          \
@@ -99,6 +147,6 @@ static int our_driver_initialization(const struct device* sensor_device)
                           &our_driver_data_##instance_index,                \
                           &our_driver_config_##instance_index,              \
                           POST_KERNEL, 80,                                    \
-                          &api_iomico_lecture);
+                          &our_driver_api);
 
 DT_INST_FOREACH_STATUS_OKAY(OUR_DRIVER_DEFINE_INSTANCE)
