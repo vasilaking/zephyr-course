@@ -1,6 +1,7 @@
 / {
     aliases {
         app-led = &led0;
+        our-driver-led = &led0;
     };
 
     leds {
@@ -10,5 +11,10 @@
             gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
             label = "Status LED";
         };
+    };
+
+    our_driver0: our_driver{
+        compatible = "our,driver";
+        status = "okay";
     };
 };

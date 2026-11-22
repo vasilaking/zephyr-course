@@ -1,28 +1,49 @@
-#include <zephyr/drivers/gpio.h>
+#include <zephyr/drivers/sensor.h>
+
 #include <zephyr/kernel.h>
 #include <zephyr/logging/log.h>
 
-/* The devicetree node identifier for the "led0" alias. */
-#define LED_NODE DT_ALIAS(app_led)
-
-static const struct gpio_dt_spec led = GPIO_DT_SPEC_GET(LED_NODE, gpios);
-
 LOG_MODULE_REGISTER(main, LOG_LEVEL_INF);
+
+namespace
+{
+    void run_led_on_off_loop()
+    {
+        const struct device* sensor_device = DEVICE_DT_GET(DT_NODELABEL(our_driver0));
+        struct sensor_value sensor_reading;
+
+        while (true)
+        {
+            int operation_result = sensor_sample_fetch(sensor_device);
+            if (operation_result < 0)
+            {
+                LOG_ERR("Failed to turn LED on: %d", operation_result);
+            }
+            else
+            {
+                LOG_INF("LED turned on");
+                k_sleep(K_MSEC(CONFIG_APP_HEARTBEAT_PERIOD_MS));
+
+                operation_result =
+                    sensor_channel_get(sensor_device, SENSOR_CHAN_AMBIENT_TEMP, &sensor_reading);
+                if (operation_result < 0)
+                {
+                    LOG_ERR("Failed to turn LED off: %d", operation_result);
+                }
+                else
+                {
+                    LOG_INF("LED turned off, channel value: %d", sensor_reading.val1);
+                }
+            }
+
+            k_sleep(K_MSEC(CONFIG_APP_HEARTBEAT_PERIOD_MS));
+        }
+    }
+}
 
 int main(void)
 {
-    bool led_state = true;
+    run_led_on_off_loop();
 
-    if (!gpio_is_ready_dt(&led)) return 0;
-
-    if (gpio_pin_configure_dt(&led, GPIO_OUTPUT_ACTIVE) < 0) return 0;
-
-    while (1) {
-        if (gpio_pin_toggle_dt(&led) < 0) return 0;
-
-        led_state = !led_state;
-        LOG_INF("LED state: %s", led_state ? "ON" : "OFF");
-        k_msleep(CONFIG_APP_HEARTBEAT_PERIOD_MS);
-    }
     return 0;
 }
