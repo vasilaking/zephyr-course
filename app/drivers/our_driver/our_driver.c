@@ -82,12 +82,23 @@ static int our_driver_increment_counter_implementation(
     return 0;
 }
 
+static int our_driver_set_counter_implementation(
+    const struct device* sensor_device,
+    uint32_t counter_value)
+{
+    struct our_driver_data* driver_data = sensor_device->data;
+
+    driver_data->counter_value = counter_value;
+    return 0;
+}
+
 static DEVICE_API(our_driver_extension, our_driver_api) = {
     .sensor_api = {
         .sample_fetch = our_driver_sample_fetch,
         .channel_get = our_driver_channel_get,
     },
     .increment_counter = our_driver_increment_counter_implementation,
+    .set_counter = our_driver_set_counter_implementation,
 };
 
 static int our_driver_initialization(const struct device* sensor_device)
@@ -136,6 +147,30 @@ int our_driver_increment_counter(const struct device* sensor_device,
         DEVICE_API_GET(our_driver_extension, sensor_device);
 
     return extension_api->increment_counter(sensor_device, counter_value);
+}
+
+int our_driver_set_counter(const struct device* sensor_device,
+                           uint32_t counter_value)
+{
+    if (sensor_device == NULL)
+    {
+        return -EINVAL;
+    }
+
+    if (!device_is_ready(sensor_device))
+    {
+        return -ENODEV;
+    }
+
+    if (!DEVICE_API_IS(our_driver_extension, sensor_device))
+    {
+        return -ENOTSUP;
+    }
+
+    const struct our_driver_extension_driver_api* extension_api =
+        DEVICE_API_GET(our_driver_extension, sensor_device);
+
+    return extension_api->set_counter(sensor_device, counter_value);
 }
 
 #define OUR_DRIVER_DEFINE_INSTANCE(instance_index)                          \
